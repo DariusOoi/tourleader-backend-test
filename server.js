@@ -8,15 +8,17 @@ const OpenAI = require('openai');
 
 const app = express();
 const upload = multer({ dest: 'uploads/' });
+
 app.use(cors());
 app.use(express.json());
 
-const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+const client = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY
+});
 
 app.get('/health', (req, res) => {
   res.json({ ok: true, service: 'tourleader-backend-test' });
 });
-
 
 app.get('/debug-key', (req, res) => {
   const key = process.env.OPENAI_API_KEY || '';
@@ -27,14 +29,16 @@ app.get('/debug-key', (req, res) => {
   });
 });
 
-
 function cleanup(filePath) {
-  try { if (filePath && fs.existsSync(filePath)) fs.unlinkSync(filePath); } catch (e) {}
+  try {
+    if (filePath && fs.existsSync(filePath)) fs.unlinkSync(filePath);
+  } catch (e) {}
 }
 
 function readExcelAsText(filePath) {
   const workbook = XLSX.readFile(filePath);
   let text = '';
+
   workbook.SheetNames.forEach(name => {
     const sheet = workbook.Sheets[name];
     const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
@@ -44,11 +48,13 @@ function readExcelAsText(filePath) {
     });
     text += '\n';
   });
+
   return text;
 }
 
 function extractOutputText(resp) {
   if (resp.output_text) return resp.output_text;
+
   try {
     const texts = [];
     for (const item of resp.output || []) {
@@ -123,8 +129,9 @@ app.post('/api/extract-hotel', upload.single('file'), async (req, res) => {
       });
     } else if (ext === '.pdf') {
       const base64 = fs.readFileSync(filePath).toString('base64');
+
       resp = await client.responses.create({
-        model: 'gpt-5',
+        model: 'gpt-4.1-mini',
         input: [{
           role: 'user',
           content: [
@@ -135,8 +142,9 @@ app.post('/api/extract-hotel', upload.single('file'), async (req, res) => {
       });
     } else if (['.xlsx', '.xls', '.csv'].includes(ext)) {
       const text = readExcelAsText(filePath);
+
       resp = await client.responses.create({
-        model: 'gpt-5',
+        model: 'gpt-4.1-mini',
         input: [{
           role: 'user',
           content: [
@@ -151,18 +159,26 @@ app.post('/api/extract-hotel', upload.single('file'), async (req, res) => {
 
     const outputText = extractOutputText(resp);
     let hotel;
+
     try {
       hotel = JSON.parse(outputText);
     } catch (e) {
       cleanup(filePath);
-      return res.status(500).json({ success: false, error: 'Model did not return valid JSON', raw: outputText });
+      return res.status(500).json({
+        success: false,
+        error: 'Model did not return valid JSON',
+        raw: outputText
+      });
     }
 
     cleanup(filePath);
-    res.json({ success: true, hotel });
+    return res.json({ success: true, hotel });
   } catch (err) {
     cleanup(filePath);
-    res.status(500).json({ success: false, error: err.message || 'Extraction failed' });
+    return res.status(500).json({
+      success: false,
+      error: err.message || 'Extraction failed'
+    });
   }
 });
 
