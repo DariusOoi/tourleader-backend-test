@@ -17,6 +17,17 @@ app.get('/health', (req, res) => {
   res.json({ ok: true, service: 'tourleader-backend-test' });
 });
 
+
+app.get('/debug-key', (req, res) => {
+  const key = process.env.OPENAI_API_KEY || '';
+  res.json({
+    hasKey: !!key,
+    prefix: key ? key.slice(0, 7) : '',
+    last4: key ? key.slice(-4) : ''
+  });
+});
+
+
 function cleanup(filePath) {
   try { if (filePath && fs.existsSync(filePath)) fs.unlinkSync(filePath); } catch (e) {}
 }
