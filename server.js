@@ -12,9 +12,15 @@ const upload = multer({ dest: 'uploads/' });
 app.use(cors());
 app.use(express.json());
 
-const client = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY
-});
+let client = null;
+
+if (process.env.OPENAI_API_KEY) {
+  client = new OpenAI({
+    apiKey: process.env.OPENAI_API_KEY
+  });
+} else {
+  console.log("⚠️ OPENAI_API_KEY is missing");
+}
 
 app.get('/health', (req, res) => {
   res.json({ ok: true, service: 'tourleader-backend-test' });
